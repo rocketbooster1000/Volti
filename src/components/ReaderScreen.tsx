@@ -10,6 +10,7 @@ import {
 import { markOpened, readPdfBytes, saveLastPage } from "../lib/scores.ts";
 import { useHandsFree, type HandsFreeStatus } from "../lib/useHandsFree.ts";
 import { useWakeLock } from "../lib/useWakeLock.ts";
+import { defaultTurns, maxAngle, minAngle } from "../lib/yaw.ts";
 import type { ScoreRecord } from "../types.ts";
 
 type ReaderScreenProps = {
@@ -85,7 +86,9 @@ export function ReaderScreen({ score, onClose }: ReaderScreenProps) {
   useWakeLock(phase !== "error");
 
   const previewRef = useRef<HTMLCanvasElement>(null);
+  const settingsDialog = useRef<HTMLDialogElement>(null);
   const hands = useHandsFree(previewRef, (direction) => {
+    if (settingsDialog.current?.open) return;
     setPage((current) => {
       const count = pageCountRef.current;
       const delta = direction === "next" ? 1 : -1;
@@ -319,6 +322,7 @@ export function ReaderScreen({ score, onClose }: ReaderScreenProps) {
       setChromeOn(true);
     };
     const onKey = (event: KeyboardEvent) => {
+      if (settingsDialog.current?.open) return;
       if (event.key === "ArrowRight" || event.key === "PageDown") {
         event.preventDefault();
         step(1);
@@ -470,6 +474,15 @@ export function ReaderScreen({ score, onClose }: ReaderScreenProps) {
           )}
           <div className="flex max-w-xs items-center gap-2 rounded-full bg-black/85 px-3 py-1.5 text-center text-xs text-ink">
             <p role="status" data-testid="hands-free-status">{handsLabel}</p>
+            {hands.enabled && (
+              <button
+                type="button"
+                className="pointer-events-auto rounded-full border border-white/40 px-3 py-2"
+                onClick={() => settingsDialog.current?.showModal()}
+              >
+                Settings
+              </button>
+            )}
             {hands.enabled && hands.canRecalibrate && hands.status !== "starting" && (
               <button
                 type="button"
@@ -492,6 +505,63 @@ export function ReaderScreen({ score, onClose }: ReaderScreenProps) {
           </div>
         </div>
       )}
+
+      <dialog
+        ref={settingsDialog}
+        aria-labelledby="turn-settings-title"
+        className="m-auto max-h-[90dvh] w-[min(24rem,92vw)] rounded-2xl border border-line bg-panel p-5 text-ink backdrop:bg-black/70"
+      >
+        <h2 id="turn-settings-title" className="font-serif text-2xl">Hands-free turns</h2>
+        <label className="mt-5 block">
+          <span className="flex justify-between">
+            Sensitivity
+            <span className="text-brass tabular-nums">{hands.settings.angle}° turn</span>
+          </span>
+          <input
+            type="range"
+            aria-label="Sensitivity"
+            min={0}
+            max={maxAngle - minAngle}
+            value={maxAngle - hands.settings.angle}
+            aria-valuetext={`${hands.settings.angle} degree turn`}
+            className="h-10 w-full accent-brass"
+            onChange={(event) => hands.updateSettings({
+              ...hands.settings, angle: maxAngle - event.currentTarget.valueAsNumber,
+            })}
+          />
+          <span className="flex justify-between text-xs text-muted">
+            <span>Larger turn</span><span>Smaller turn</span>
+          </span>
+        </label>
+        <label className="mt-5 block">
+          <span className="flex justify-between">
+            Cooldown
+            <span className="text-brass tabular-nums">{(hands.settings.cooldownMs / 1000).toFixed(1)} s</span>
+          </span>
+          <input
+            type="range"
+            aria-label="Cooldown"
+            min={200}
+            max={3000}
+            step={100}
+            value={hands.settings.cooldownMs}
+            aria-valuetext={`${hands.settings.cooldownMs / 1000} seconds`}
+            className="h-10 w-full accent-brass"
+            onChange={(event) => hands.updateSettings({
+              ...hands.settings, cooldownMs: event.currentTarget.valueAsNumber,
+            })}
+          />
+        </label>
+        <p className="text-sm text-muted">Return to center between turns. You can do this during the cooldown.</p>
+        <div className="mt-5 flex items-center justify-between">
+          <button type="button" className="py-2 text-sm" onClick={() => hands.updateSettings(defaultTurns)}>
+            Reset defaults
+          </button>
+          <button type="button" className="rounded-full bg-brass px-5 py-2 text-black" onClick={() => settingsDialog.current?.close()}>
+            Done
+          </button>
+        </div>
+      </dialog>
 
       {phase === "error" && error && (
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-black px-6">

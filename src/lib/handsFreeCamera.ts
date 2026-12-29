@@ -1,13 +1,14 @@
 import { createFaceYawReader, type FaceYawReader } from "./facePose.ts";
-import { createYawGate, type PageTurn, type YawGate } from "./yaw.ts";
+import { createYawGate, type TurnSettings, type PageTurn, type YawGate } from "./yaw.ts";
 
-const FRAME_MS = 100;
-const FRAME_LONG_SIDE = 192;
+const FRAME_MS = 50;
+const FRAME_LONG_SIDE = 256;
 const LOST_FACE_MS = 400;
 
 export type CameraPhase = "off" | "starting" | "calibrating" | "on" | "lost";
 
 export type HandsFreeHost = {
+  getSettings: () => TurnSettings;
   getPreview: () => HTMLCanvasElement | null;
   onPhase: (phase: CameraPhase) => void;
   onFace: (seen: boolean) => void;
@@ -17,6 +18,8 @@ export type HandsFreeHost = {
 };
 
 export class HandsFreeCamera {
+  private lastVideoTime = -1;
+  private lastFrameAt = 0;
   private session = 0;
   private run = 0;
   private timer = 0;
@@ -126,6 +129,8 @@ export class HandsFreeCamera {
         return;
       }
       this.lostAt = null;
+      this.lastVideoTime = -1;
+      this.lastFrameAt = performance.now();
       this.host.onPhase("starting");
       this.timer = window.setTimeout(() => this.tick(pose, video, session, run), FRAME_MS);
     } catch {
@@ -138,7 +143,11 @@ export class HandsFreeCamera {
 
   private tick(pose: FaceYawReader, video: HTMLVideoElement, session: number, run: number) {
     if (this.stale(session, run)) return;
-    if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+    const started = performance.now();
+    if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0 &&
+        video.currentTime !== this.lastVideoTime) {
+      this.lastVideoTime = video.currentTime;
+      this.lastFrameAt = started;
       const scale = Math.min(1, FRAME_LONG_SIDE / Math.max(video.videoWidth, video.videoHeight));
       const width = Math.max(1, Math.round(video.videoWidth * scale));
       const height = Math.max(1, Math.round(video.videoHeight * scale));
@@ -167,14 +176,22 @@ export class HandsFreeCamera {
             this.host.onPhase("calibrating");
           } else {
             this.host.onPhase("on");
-            const turn = this.gate.push(yaw - this.zero, now);
+            const turn = this.gate.push(yaw - this.zero, now, this.host.getSettings());
             if (turn) this.host.onTurn(turn);
           }
         }
       }
+    } else if (this.lastFrameAt && started - this.lastFrameAt >= LOST_FACE_MS) {
+      this.lastFrameAt = 0;
+      this.latestYaw = null;
+      this.host.onFace(false);
+      this.host.onPhase(this.zero === null ? "calibrating" : "lost");
+      const preview = this.host.getPreview();
+      preview?.getContext("2d")?.clearRect(0, 0, preview.width, preview.height);
     }
     if (this.stale(session, run)) return;
-    this.timer = window.setTimeout(() => this.tick(pose, video, session, run), FRAME_MS);
+    const delay = Math.max(8, FRAME_MS - (performance.now() - started));
+    this.timer = window.setTimeout(() => this.tick(pose, video, session, run), delay);
   }
 
   private reader(): Promise<FaceYawReader> {

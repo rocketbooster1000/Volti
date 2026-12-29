@@ -41,6 +41,8 @@ Hands-free is off until you turn it on in the reader. A short turn of your head 
 
 During calibration, a mirrored preview outlines your face, eyes, eyebrows, and lips. Gold dots mark the outer corners of your eyes and the tip of your nose. Look at the page and tap **Confirm** when the outline follows your face. Tap **Show preview** to check your position while reading, then **Hide preview** to clear the view.
 
+Tap **Settings** beside the tracking status to adjust page turns. Move **Sensitivity** right for a smaller head turn (8°–35°, default 18°). **Cooldown** sets the minimum time between turns (0.2–3 seconds, default 0.8 seconds). Return to center between turns, even if the cooldown is still running. Volti remembers both settings in this browser.
+
 The front camera runs only while that score is open and the switch is on. It stops when you turn the switch off, close the score, or leave the app. Frames stay in memory. Nothing is uploaded.
 
 Swipe and the tap zones still turn the page if the camera is off, permission is denied, or the model cannot see a face.

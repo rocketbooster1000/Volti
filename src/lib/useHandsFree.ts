@@ -1,6 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HandsFreeCamera, type CameraPhase, type HandsFreeHost } from "./handsFreeCamera.ts";
-import type { PageTurn } from "./yaw.ts";
+import { defaultTurns, maxAngle, minAngle, type PageTurn, type TurnSettings } from "./yaw.ts";
+
+const settingsKey = "volti.turnSettings";
+
+function readSettings(): TurnSettings {
+  try {
+    const saved = JSON.parse(localStorage.getItem(settingsKey) ?? "null");
+    if (Number.isInteger(saved?.angle) && saved.angle >= minAngle && saved.angle <= maxAngle &&
+        Number.isInteger(saved.cooldownMs) && saved.cooldownMs >= 200 && saved.cooldownMs <= 3000) {
+      return saved;
+    }
+  } catch {
+    // Local storage may be blocked.
+  }
+  return defaultTurns;
+}
 
 export type HandsFreeStatus = CameraPhase | "unsupported";
 
@@ -9,6 +24,8 @@ export function handsFreeSupported(): boolean {
 }
 
 type HandsFree = {
+  settings: TurnSettings;
+  updateSettings: (next: TurnSettings) => void;
   supported: boolean;
   enabled: boolean;
   status: HandsFreeStatus;
@@ -25,6 +42,8 @@ export function useHandsFree(
   onTurn: (direction: PageTurn) => void,
 ): HandsFree {
   const supported = handsFreeSupported();
+  const [settings, setSettings] = useState(readSettings);
+  const settingsRef = useRef(settings);
   const onTurnRef = useRef(onTurn);
   const [enabled, setEnabled] = useState(false);
   const [status, setStatus] = useState<HandsFreeStatus>(supported ? "off" : "unsupported");
@@ -41,6 +60,7 @@ export function useHandsFree(
     const existing = cameraRef.current;
     if (existing) return existing;
     const host: HandsFreeHost = {
+      getSettings: () => settingsRef.current,
       getPreview: () => previewRef.current,
       onPhase: (phase) => setStatus(phase),
       onFace: (seen) => setFaceSeen(seen),
@@ -57,6 +77,16 @@ export function useHandsFree(
     cameraRef.current = camera;
     return camera;
   }, [previewRef]);
+
+  function updateSettings(next: TurnSettings) {
+    setSettings(next);
+    settingsRef.current = next;
+    try {
+      localStorage.setItem(settingsKey, JSON.stringify(next));
+    } catch {
+      // Keep the adjustment active for this score.
+    }
+  }
 
   useEffect(() => {
     if (!enabled) {
@@ -114,6 +144,8 @@ export function useHandsFree(
   }
 
   return {
+    settings,
+    updateSettings,
     supported,
     enabled,
     status,
