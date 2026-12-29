@@ -1,5 +1,7 @@
 # Volti
 
+[Open Volti](https://volti.chadpowers444.workers.dev/)
+
 Volti reads sheet music PDFs one page at a time. Scores stay in this browser, on this device. There is no account and no server.
 
 The name is the score marking *volti subito*: turn the page at once.
@@ -37,7 +39,9 @@ After the first HTTPS load, the shell is cached. Airplane mode can open Volti fr
 
 Hands-free is off until you turn it on in the reader. A short turn of your head to your right goes to the next page. A turn to your left goes back. Looking down at the stand does not turn the page. One motion turns one page. The first time you turn it on while a score is open, look straight at the page and confirm. That direction is the center. Recalibrate from the reader if you move the stand.
 
-The front camera runs only while that score is open and the switch is on. It stops when you turn the switch off, close the score, or leave the app. Frames stay in memory. Nothing is uploaded. There is no camera preview on the score.
+During calibration, a mirrored preview outlines your face, eyes, eyebrows, and lips. Gold dots mark the outer corners of your eyes and the tip of your nose. Look at the page and tap **Confirm** when the outline follows your face. Tap **Show preview** to check your position while reading, then **Hide preview** to clear the view.
+
+The front camera runs only while that score is open and the switch is on. It stops when you turn the switch off, close the score, or leave the app. Frames stay in memory. Nothing is uploaded.
 
 Swipe and the tap zones still turn the page if the camera is off, permission is denied, or the model cannot see a face.
 

@@ -17,7 +17,7 @@ type Landmarker = {
 };
 
 export type FaceYawReader = {
-  read: (frame: CanvasImageSource, timestamp: number) => number | null;
+  read: (frame: HTMLCanvasElement, timestamp: number, preview: HTMLCanvasElement | null) => number | null;
   close: () => void;
 };
 
@@ -35,11 +35,18 @@ export async function createFaceYawReader(): Promise<FaceYawReader> {
     outputFaceBlendshapes: false,
   })) as Landmarker;
 
+  const contours = vision.FaceLandmarker.FACE_LANDMARKS_CONTOURS;
   let pipeline: PosePipeline | null = null;
   let lastTimestamp = -1;
 
   return {
-    read(frame, timestamp) {
+    read(frame, timestamp, preview) {
+      const context = preview?.getContext("2d");
+      if (preview && context) {
+        if (preview.width !== frame.width) preview.width = frame.width;
+        if (preview.height !== frame.height) preview.height = frame.height;
+        context.drawImage(frame, 0, 0);
+      }
       const advancing = timestamp > lastTimestamp ? timestamp : lastTimestamp + 1;
       lastTimestamp = advancing;
       let result: ReturnType<Landmarker["detectForVideo"]>;
@@ -52,6 +59,31 @@ export async function createFaceYawReader(): Promise<FaceYawReader> {
       const landmarks = result.faceLandmarks?.[0];
       const hasMatrix = !!matrix && matrix.length >= 16;
       const hasLandmarks = !!landmarks && landmarks.length > 263;
+      if (context && hasLandmarks) {
+        const { width, height } = frame;
+        context.beginPath();
+        for (const { start, end } of contours) {
+          const a = landmarks[start];
+          const b = landmarks[end];
+          if (!a || !b) continue;
+          context.moveTo(a.x * width, a.y * height);
+          context.lineTo(b.x * width, b.y * height);
+        }
+        context.lineCap = "round";
+        context.strokeStyle = "#00251dcc";
+        context.lineWidth = 2.2;
+        context.stroke();
+        context.strokeStyle = "#62ffcf";
+        context.lineWidth = 1;
+        context.stroke();
+        context.fillStyle = "#ffdb72";
+        for (const index of [33, 263, 1]) {
+          const point = landmarks[index];
+          context.beginPath();
+          context.arc(point.x * width, point.y * height, 1.6, 0, Math.PI * 2);
+          context.fill();
+        }
+      }
       if (!hasMatrix && !hasLandmarks) return null;
       pipeline ??= hasMatrix ? "matrix" : "landmarks";
       if (pipeline === "matrix") {

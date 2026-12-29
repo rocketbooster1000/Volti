@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { HandsFreeCamera, type CameraPhase, type HandsFreeHost } from "./handsFreeCamera.ts";
 import type { PageTurn } from "./yaw.ts";
 
@@ -20,7 +20,10 @@ type HandsFree = {
   recalibrate: () => void;
 };
 
-export function useHandsFree(onTurn: (direction: PageTurn) => void): HandsFree {
+export function useHandsFree(
+  previewRef: React.RefObject<HTMLCanvasElement | null>,
+  onTurn: (direction: PageTurn) => void,
+): HandsFree {
   const supported = handsFreeSupported();
   const onTurnRef = useRef(onTurn);
   const [enabled, setEnabled] = useState(false);
@@ -34,10 +37,11 @@ export function useHandsFree(onTurn: (direction: PageTurn) => void): HandsFree {
     onTurnRef.current = onTurn;
   });
 
-  function ensureCamera(): HandsFreeCamera {
+  const ensureCamera = useCallback((): HandsFreeCamera => {
     const existing = cameraRef.current;
     if (existing) return existing;
     const host: HandsFreeHost = {
+      getPreview: () => previewRef.current,
       onPhase: (phase) => setStatus(phase),
       onFace: (seen) => setFaceSeen(seen),
       onTurn: (direction) => onTurnRef.current(direction),
@@ -52,7 +56,7 @@ export function useHandsFree(onTurn: (direction: PageTurn) => void): HandsFree {
     const camera = new HandsFreeCamera(host);
     cameraRef.current = camera;
     return camera;
-  }
+  }, [previewRef]);
 
   useEffect(() => {
     if (!enabled) {
@@ -78,7 +82,7 @@ export function useHandsFree(onTurn: (direction: PageTurn) => void): HandsFree {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", onPageHide);
     };
-  }, [enabled]);
+  }, [enabled, ensureCamera]);
 
   useEffect(() => {
     return () => {

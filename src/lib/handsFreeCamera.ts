@@ -8,6 +8,7 @@ const LOST_FACE_MS = 400;
 export type CameraPhase = "off" | "starting" | "calibrating" | "on" | "lost";
 
 export type HandsFreeHost = {
+  getPreview: () => HTMLCanvasElement | null;
   onPhase: (phase: CameraPhase) => void;
   onFace: (seen: boolean) => void;
   onTurn: (direction: PageTurn) => void;
@@ -55,6 +56,9 @@ export class HandsFreeCamera {
 
   stopTracks() {
     this.run += 1;
+    const preview = this.host.getPreview();
+    preview?.getContext("2d")?.clearRect(0, 0, preview.width, preview.height);
+    this.latestYaw = null;
     this.clearTimer();
     this.stopStream(this.stream);
     if (this.video) this.video.srcObject = null;
@@ -101,6 +105,7 @@ export class HandsFreeCamera {
         this.stopStream(stream);
         return;
       }
+      this.stream = stream;
       const pose = await this.reader();
       if (this.stale(session, run)) {
         this.stopStream(stream);
@@ -112,13 +117,12 @@ export class HandsFreeCamera {
         this.stopStream(stream);
         throw new Error("The front camera is unavailable.");
       }
-      this.stream = stream;
       const video = this.ensureVideo();
       video.srcObject = stream;
       await video.play();
       if (this.stale(session, run)) {
         this.stopStream(stream);
-        video.srcObject = null;
+        if (video.srcObject === stream) video.srcObject = null;
         return;
       }
       this.lostAt = null;
@@ -146,7 +150,7 @@ export class HandsFreeCamera {
       if (context) {
         context.drawImage(video, 0, 0, width, height);
         const now = performance.now();
-        const yaw = pose.read(canvas, now);
+        const yaw = pose.read(canvas, now, this.host.getPreview());
         if (this.stale(session, run)) return;
         if (yaw === null) {
           this.latestYaw = null;

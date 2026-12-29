@@ -40,7 +40,7 @@ function handsFreeLabel(
   if (status === "starting") return "Starting the camera…";
   if (status === "calibrating") return faceSeen ? "Look at the page." : "Can't see you";
   if (status === "lost") return "Can't see you";
-  if (status === "on") return "Camera on";
+  if (status === "on") return faceSeen ? "Face tracked" : "Finding face…";
   return null;
 }
 
@@ -72,6 +72,7 @@ export function ReaderScreen({ score, onClose }: ReaderScreenProps) {
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [chromeOn, setChromeOn] = useState(true);
+  const [previewPinned, setPreviewPinned] = useState(false);
   const [turning, setTurning] = useState(false);
   const [box, setBox] = useState<Box>({ width: 0, height: 0 });
 
@@ -83,7 +84,8 @@ export function ReaderScreen({ score, onClose }: ReaderScreenProps) {
 
   useWakeLock(phase !== "error");
 
-  const hands = useHandsFree((direction) => {
+  const previewRef = useRef<HTMLCanvasElement>(null);
+  const hands = useHandsFree(previewRef, (direction) => {
     setPage((current) => {
       const count = pageCountRef.current;
       const delta = direction === "next" ? 1 : -1;
@@ -95,6 +97,7 @@ export function ReaderScreen({ score, onClose }: ReaderScreenProps) {
       ? null
       : handsFreeLabel(hands.status, hands.faceSeen, hands.notice);
   const showConfirm = hands.status === "calibrating" && hands.faceSeen && !hands.notice;
+  const showPreview = hands.enabled && (hands.status === "calibrating" || previewPinned);
 
   useEffect(() => {
     const previousTitle = document.title;
@@ -418,6 +421,7 @@ export function ReaderScreen({ score, onClose }: ReaderScreenProps) {
                 aria-pressed={hands.enabled}
                 className={`shrink-0 rounded-full border px-3 py-2 text-sm ${hands.enabled ? "border-brass bg-brass text-black" : "border-white/20 text-ink"} ${chromeOn ? "pointer-events-auto" : "pointer-events-none"}`}
                 onClick={() => {
+                  setPreviewPinned(false);
                   hands.toggle();
                   setChromeOn(true);
                 }}
@@ -457,8 +461,24 @@ export function ReaderScreen({ score, onClose }: ReaderScreenProps) {
 
       {phase !== "error" && handsLabel && (
         <div className="pointer-events-none absolute inset-x-0 bottom-[max(4.75rem,calc(env(safe-area-inset-bottom)+3.5rem))] z-10 flex justify-center px-4">
-          <div className="flex max-w-xs items-center gap-2 rounded-full bg-black/75 px-3 py-1.5 text-center text-xs text-ink">
-            <p data-testid="hands-free-status">{handsLabel}</p>
+          {showPreview && (
+            <canvas
+              ref={previewRef}
+              aria-label="Mirrored camera preview with live face landmarks"
+              className="absolute bottom-full mb-2 max-h-[min(30dvh,15rem)] w-auto max-w-[min(70vw,18rem)] -scale-x-100 rounded-xl bg-black shadow-lg ring-1 ring-white/40"
+            />
+          )}
+          <div className="flex max-w-xs items-center gap-2 rounded-full bg-black/85 px-3 py-1.5 text-center text-xs text-ink">
+            <p role="status" data-testid="hands-free-status">{handsLabel}</p>
+            {hands.enabled && hands.canRecalibrate && hands.status !== "starting" && (
+              <button
+                type="button"
+                className="pointer-events-auto rounded-full border border-white/40 px-3 py-2"
+                onClick={() => setPreviewPinned((shown) => !shown)}
+              >
+                {previewPinned ? "Hide preview" : "Show preview"}
+              </button>
+            )}
             {showConfirm && (
               <button
                 type="button"
