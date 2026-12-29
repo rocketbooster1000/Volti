@@ -28,6 +28,19 @@ type Box = {
   height: number;
 };
 
+const previewSizeKey = "volti.previewSize";
+const defaultPreviewSize = 40;
+
+function readPreviewSize() {
+  try {
+    const size = Number(localStorage.getItem(previewSizeKey));
+    if (Number.isInteger(size) && size >= 20 && size <= 65) return size;
+  } catch {
+    // Use the default if browser storage is blocked.
+  }
+  return defaultPreviewSize;
+}
+
 function cacheKey(pageNumber: number, box: Box, pixelRatio: number): string {
   return `${pageNumber}:${Math.round(box.width)}x${Math.round(box.height)}@${pixelRatio}`;
 }
@@ -74,6 +87,16 @@ export function ReaderScreen({ score, onClose }: ReaderScreenProps) {
   const [error, setError] = useState<string | null>(null);
   const [chromeOn, setChromeOn] = useState(true);
   const [previewPinned, setPreviewPinned] = useState(false);
+  const [previewSize, setPreviewSize] = useState(readPreviewSize);
+
+  function updatePreviewSize(size: number) {
+    setPreviewSize(size);
+    try {
+      localStorage.setItem(previewSizeKey, String(size));
+    } catch {
+      // The current reader can still use the selected size.
+    }
+  }
   const [turning, setTurning] = useState(false);
   const [box, setBox] = useState<Box>({ width: 0, height: 0 });
 
@@ -469,7 +492,8 @@ export function ReaderScreen({ score, onClose }: ReaderScreenProps) {
             <canvas
               ref={previewRef}
               aria-label="Mirrored camera preview with live face landmarks"
-              className="absolute bottom-full mb-2 max-h-[min(30dvh,15rem)] w-auto max-w-[min(70vw,18rem)] -scale-x-100 rounded-xl bg-black shadow-lg ring-1 ring-white/40"
+              style={{ height: `min(${previewSize}dvh, ${previewSize * 8}px, calc(100dvh - 12rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)))` }}
+              className="absolute bottom-full mb-2 w-auto max-w-[90vw] -scale-x-100 rounded-xl bg-black object-contain shadow-lg ring-1 ring-white/40"
             />
           )}
           <div className="flex max-w-xs items-center gap-2 rounded-full bg-black/85 px-3 py-1.5 text-center text-xs text-ink">
@@ -511,7 +535,7 @@ export function ReaderScreen({ score, onClose }: ReaderScreenProps) {
         aria-labelledby="turn-settings-title"
         className="m-auto max-h-[90dvh] w-[min(24rem,92vw)] rounded-2xl border border-line bg-panel p-5 text-ink backdrop:bg-black/70"
       >
-        <h2 id="turn-settings-title" className="font-serif text-2xl">Hands-free turns</h2>
+        <h2 id="turn-settings-title" className="font-serif text-2xl">Hands-free settings</h2>
         <label className="mt-5 block">
           <span className="flex justify-between">
             Sensitivity
@@ -553,8 +577,28 @@ export function ReaderScreen({ score, onClose }: ReaderScreenProps) {
           />
         </label>
         <p className="text-sm text-muted">Return to center between turns. You can do this during the cooldown.</p>
+        <label className="mt-5 block">
+          <span className="flex justify-between">
+            Preview size
+            <span className="text-brass tabular-nums">{previewSize}%</span>
+          </span>
+          <input
+            type="range"
+            aria-label="Preview size"
+            min={20}
+            max={65}
+            step={5}
+            value={previewSize}
+            aria-valuetext={`${previewSize} percent`}
+            className="h-10 w-full accent-brass"
+            onChange={(event) => updatePreviewSize(event.currentTarget.valueAsNumber)}
+          />
+        </label>
         <div className="mt-5 flex items-center justify-between">
-          <button type="button" className="py-2 text-sm" onClick={() => hands.updateSettings(defaultTurns)}>
+          <button type="button" className="py-2 text-sm" onClick={() => {
+            hands.updateSettings(defaultTurns);
+            updatePreviewSize(defaultPreviewSize);
+          }}>
             Reset defaults
           </button>
           <button type="button" className="rounded-full bg-brass px-5 py-2 text-black" onClick={() => settingsDialog.current?.close()}>
