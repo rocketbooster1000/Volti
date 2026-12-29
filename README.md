@@ -41,6 +41,8 @@ Hands-free is off until you turn it on in the reader. A short turn of your head 
 
 During calibration, a mirrored preview outlines your face, eyes, eyebrows, and lips. Gold dots mark the outer corners of your eyes and the tip of your nose. Look at the page and tap **Confirm** when the outline follows your face. Tap **Show preview** to check your position while reading, then **Hide preview** to clear the view.
 
+After calibration, the hands-free bar hides with the reader controls. Tap the center of the score to hide or show them. Head turns still work while the bar is hidden. If you pinned the preview, tap the center to bring back **Hide preview**.
+
 Tap **Settings** beside the tracking status to adjust page turns. Move **Sensitivity** right for a smaller head turn (8°–35°, default 18°). **Cooldown** sets the minimum time between turns (0.2–3 seconds, default 0.8 seconds). Return to center between turns, even if the cooldown is still running. Volti remembers both settings in this browser.
 
 Use **Settings → Preview size** to adjust the camera view from 20% to 65% of screen height, subject to available space. The default is 40%. Tap **Done** to return to the reader. Volti saves your choice in this browser.

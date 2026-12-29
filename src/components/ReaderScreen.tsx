@@ -124,6 +124,8 @@ export function ReaderScreen({ score, onClose }: ReaderScreenProps) {
       : handsFreeLabel(hands.status, hands.faceSeen, hands.notice);
   const showConfirm = hands.status === "calibrating" && hands.faceSeen && !hands.notice;
   const showPreview = hands.enabled && (hands.status === "calibrating" || previewPinned);
+  const calibrating = hands.status === "calibrating" || hands.status === "starting";
+  const showHandsBar = chromeOn || calibrating;
 
   useEffect(() => {
     const previousTitle = document.title;
@@ -224,11 +226,10 @@ export function ReaderScreen({ score, onClose }: ReaderScreenProps) {
   }, []);
 
   useEffect(() => {
-    if (!chromeOn) return;
-    if (hands.status === "calibrating" || hands.status === "starting") return;
+    if (!chromeOn || calibrating) return;
     const timer = window.setTimeout(() => setChromeOn(false), 3200);
     return () => window.clearTimeout(timer);
-  }, [chromeOn, page, hands.status]);
+  }, [chromeOn, page, calibrating]);
 
   useEffect(() => {
     const opened = pdfRef.current;
@@ -496,7 +497,10 @@ export function ReaderScreen({ score, onClose }: ReaderScreenProps) {
               className="absolute bottom-full mb-2 w-auto max-w-[90vw] -scale-x-100 rounded-xl bg-black object-contain shadow-lg ring-1 ring-white/40"
             />
           )}
-          <div className="flex max-w-xs items-center gap-2 rounded-full bg-black/85 px-3 py-1.5 text-center text-xs text-ink">
+          <div
+            hidden={!showHandsBar}
+            className="flex max-w-xs items-center gap-2 rounded-full bg-black/85 px-3 py-1.5 text-center text-xs text-ink"
+          >
             <p role="status" data-testid="hands-free-status">{handsLabel}</p>
             {hands.enabled && (
               <button
